@@ -1,16 +1,7 @@
+.gradle/
 build/
-.dart_tool/
-.flutter-plugins
-.flutter-plugins-dependencies
-pubspec.lock
-android/
-ios/
-linux/
-macos/
-windows/
-web/
-
-# Keystore and Signing Secrets (NEVER COMMIT)
+app/build/
+local.properties
 *.jks
 *.keystore
 *.p12
