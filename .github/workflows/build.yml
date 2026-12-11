@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, kotlin-rewrite]
   workflow_dispatch:
     inputs:
       build_type:
@@ -19,66 +19,51 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      BUILD_TYPE: ${{ github.event.inputs.build_type || 'release' }}
+      BUILD_TYPE: ${{ github.event.inputs.build_type || 'both' }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
 
-      - uses: subosito/flutter-action@v2
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          channel: stable
-          cache: true
+          gradle-version: '8.9'
 
-      - name: Generate platform folders
-        run: flutter create . --platforms=android
-
-      - name: Add INTERNET permission
-        run: |
-          FILE=android/app/src/main/AndroidManifest.xml
-          if ! grep -q 'android.permission.INTERNET' "$FILE"; then
-            sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$FILE"
-          fi
-
-      - name: Set minSdk 23 (flutter_secure_storage)
-        run: |
-          FILE=android/app/build.gradle.kts
-          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' "$FILE"
-          grep -n "minSdk" "$FILE"
-
-      - name: Configure Keystore & Signing for Release
+      - name: Decode keystore (release)
         if: ${{ env.BUILD_TYPE == 'release' || env.BUILD_TYPE == 'both' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.KEYSTORE_PASSWORD }}
-        run: python3 .github/scripts/configure_keystore.py
-
-      - name: Install dependencies
-        run: flutter pub get
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/keystore.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/keystore.jks" >> "$GITHUB_ENV"
+          fi
 
       - name: Build Release APK
         if: ${{ env.BUILD_TYPE == 'release' || env.BUILD_TYPE == 'both' }}
-        run: flutter build apk --release
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --stacktrace
 
       - name: Build Debug APK
         if: ${{ env.BUILD_TYPE == 'debug' || env.BUILD_TYPE == 'both' }}
-        run: flutter build apk --debug
+        run: gradle assembleDebug --stacktrace
 
       - name: Upload Release APK
         if: ${{ env.BUILD_TYPE == 'release' || env.BUILD_TYPE == 'both' }}
         uses: actions/upload-artifact@v4
         with:
           name: hridoys-toolbox-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: app/build/outputs/apk/release/app-release.apk
 
       - name: Upload Debug APK
         if: ${{ env.BUILD_TYPE == 'debug' || env.BUILD_TYPE == 'both' }}
         uses: actions/upload-artifact@v4
         with:
           name: hridoys-toolbox-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
