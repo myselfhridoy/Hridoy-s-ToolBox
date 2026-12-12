@@ -1,7 +1,11 @@
 package com.example.hridoys_toolbox.tools.gittomd
 
 import android.widget.TextView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,13 +15,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -25,17 +38,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,21 +55,28 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.hridoys_toolbox.core.AppColors
+import com.example.hridoys_toolbox.core.AppTextField
+import com.example.hridoys_toolbox.core.Chip
 import com.example.hridoys_toolbox.core.GitHubTokenStore
 import com.example.hridoys_toolbox.core.GlassCard
+import com.example.hridoys_toolbox.core.GradientButton
 import com.example.hridoys_toolbox.core.Prefs
 import com.example.hridoys_toolbox.core.SectionTitle
+import com.example.hridoys_toolbox.core.SegmentedControl
 import io.noties.markwon.Markwon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -174,6 +191,102 @@ private fun buildMarkdown(
     return sb.toString()
 }
 
+private fun formatSize(bytes: Int): String = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+    else -> String.format("%.1f MB", bytes / 1024.0 / 1024.0)
+}
+
+// ---------- File tree ----------
+
+private sealed class TreeNode {
+    abstract val name: String
+    abstract val path: String
+
+    data class Folder(
+        override val name: String,
+        override val path: String,
+        val children: List<TreeNode>,
+    ) : TreeNode() {
+        val files: List<RepoFile> by lazy {
+            children.flatMap { node ->
+                when (node) {
+                    is Folder -> node.files
+                    is File -> listOf(node.file)
+                }
+            }
+        }
+    }
+
+    data class File(val file: RepoFile) : TreeNode() {
+        override val name: String get() = file.path.substringAfterLast('/')
+        override val path: String get() = file.path
+    }
+}
+
+private fun buildTree(files: List<RepoFile>): List<TreeNode> {
+    class Dir(val name: String, val path: String) {
+        val dirs = linkedMapOf<String, Dir>()
+        val files = mutableListOf<RepoFile>()
+    }
+    val root = Dir("", "")
+    for (file in files.sortedBy { it.path.lowercase() }) {
+        val parts = file.path.split("/")
+        var dir = root
+        for (i in 0 until parts.size - 1) {
+            val childPath = if (dir.path.isEmpty()) parts[i] else "${dir.path}/${parts[i]}"
+            dir = dir.dirs.getOrPut(parts[i]) { Dir(parts[i], childPath) }
+        }
+        dir.files.add(file)
+    }
+    fun convert(dir: Dir): List<TreeNode> {
+        val folders = dir.dirs.values.sortedBy { it.name.lowercase() }
+            .map { TreeNode.Folder(it.name, it.path, convert(it)) }
+        val leafs = dir.files.sortedBy { it.path.lowercase() }.map { TreeNode.File(it) }
+        return folders + leafs
+    }
+    return convert(root)
+}
+
+private fun filterTree(nodes: List<TreeNode>, query: String): List<TreeNode> {
+    if (query.isBlank()) return nodes
+    val q = query.lowercase()
+    return nodes.mapNotNull { node ->
+        when (node) {
+            is TreeNode.File -> if (node.path.lowercase().contains(q)) node else null
+            is TreeNode.Folder -> {
+                val kids = filterTree(node.children, query)
+                if (kids.isNotEmpty() || node.path.lowercase().contains(q)) {
+                    TreeNode.Folder(node.name, node.path, if (kids.isEmpty()) node.children else kids)
+                } else null
+            }
+        }
+    }
+}
+
+private data class TreeRow(val node: TreeNode, val depth: Int)
+
+private fun flattenTree(nodes: List<TreeNode>, expanded: Set<String>, forceExpand: Boolean, depth: Int = 0): List<TreeRow> {
+    val rows = mutableListOf<TreeRow>()
+    for (node in nodes) {
+        rows.add(TreeRow(node, depth))
+        if (node is TreeNode.Folder && (forceExpand || node.path in expanded)) {
+            rows.addAll(flattenTree(node.children, expanded, forceExpand, depth + 1))
+        }
+    }
+    return rows
+}
+
+private fun fileIconColor(path: String): Color = when (path.substringAfterLast('.', "").lowercase()) {
+    "kt", "kts" -> Color(0xFFB388FF)
+    "dart" -> Color(0xFF38E1FF)
+    "md" -> Color(0xFF4ADE80)
+    "json", "yml", "yaml", "toml", "xml" -> Color(0xFFFFD166)
+    "html", "css" -> Color(0xFFFF7AC6)
+    "py" -> Color(0xFF7C8CFF)
+    else -> Color(0xFF8B93A9)
+}
+
 @Composable
 fun GittomdScreen() {
     val context = LocalContext.current
@@ -205,6 +318,14 @@ fun GittomdScreen() {
     var pickOwnerRepo by remember { mutableStateOf<Pair<String, String>?>(null) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var filter by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    val tree = remember(pickFiles) { buildTree(pickFiles) }
+    val visibleTree = remember(tree, filter) { filterTree(tree, filter) }
+    val rows = remember(visibleTree, expanded, filter) {
+        flattenTree(visibleTree, expanded, forceExpand = filter.isNotBlank())
+    }
+    val picking = mode == Mode.PICK && pickFiles.isNotEmpty() && markdown.isEmpty()
 
     fun saveState() {
         prefs.edit()
@@ -244,6 +365,11 @@ fun GittomdScreen() {
                         pickFiles = files.filter { isTextFile(it.path) }
                         pickOwnerRepo = owner to repo
                         selected = pickFiles.map { it.path }.toSet()
+                        expanded = buildTree(pickFiles)
+                            .filterIsInstance<TreeNode.Folder>()
+                            .map { it.path }
+                            .toSet()
+                        filter = ""
                         resolvedRepo = "$owner/$repo"
                         markdown = ""
                     }
@@ -289,7 +415,7 @@ fun GittomdScreen() {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
@@ -299,23 +425,22 @@ fun GittomdScreen() {
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            AppTextField(
                 value = url,
-                onValueChange = { url = it },
+                onChange = { url = it },
+                placeholder = "https://github.com/owner/repo",
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("https://github.com/owner/repo", color = AppColors.TextMuted) },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = AppColors.SurfaceElevated,
-                    unfocusedContainerColor = AppColors.SurfaceElevated,
-                    focusedBorderColor = AppColors.Primary,
-                    unfocusedBorderColor = AppColors.GlassBorder,
-                    focusedTextColor = AppColors.TextPrimary,
-                    unfocusedTextColor = AppColors.TextPrimary,
-                ),
             )
-            IconButton(onClick = { showTokenDialog = true }, modifier = Modifier.size(48.dp)) {
+            Box(
+                Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color.White.copy(alpha = 0.05f))
+                    .border(1.dp, AppColors.GlassBorder, RoundedCornerShape(18.dp))
+                    .clickable { showTokenDialog = true },
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     Icons.Filled.VpnKey,
                     contentDescription = if (token.isNullOrBlank()) "Token সেট করুন" else "Token সেট আছে",
@@ -331,127 +456,242 @@ fun GittomdScreen() {
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Mode.entries.forEach { m ->
-                FilterChip(
-                    selected = mode == m,
-                    onClick = { mode = m },
-                    label = { Text(m.label) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = AppColors.Primary,
-                        selectedLabelColor = Color.White,
-                        containerColor = AppColors.SurfaceElevated,
-                        labelColor = AppColors.TextSecondary,
-                    ),
-                )
-            }
-        }
+        SegmentedControl(
+            options = Mode.entries.map { it.label },
+            selectedIndex = mode.ordinal,
+            onSelect = { mode = Mode.entries[it] },
+        )
 
-        Button(
+        GradientButton(
+            text = when {
+                loading -> progress.ifBlank { "Working…" }
+                mode == Mode.README -> "Fetch README"
+                mode == Mode.FULL -> "Generate Markdown"
+                else -> "Load file tree"
+            },
             onClick = { generate() },
             enabled = !loading,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary),
-        ) {
-            if (loading) {
-                CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(progress.ifBlank { "Working…" })
-            } else {
-                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    when (mode) {
-                        Mode.README -> "Fetch README"
-                        Mode.FULL -> "Generate Markdown"
-                        Mode.PICK -> "Load file list"
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
+            loading = loading,
+            icon = Icons.Filled.Download,
+        )
 
         error?.let { Text(it, color = AppColors.Error, style = MaterialTheme.typography.bodyMedium) }
         notice?.let { Text(it, color = AppColors.Success, style = MaterialTheme.typography.bodyMedium) }
 
-        if (mode == Mode.PICK && pickFiles.isNotEmpty() && markdown.isEmpty()) {
-            SectionTitle("Files (${selected.size}/${pickFiles.size} selected)")
-            OutlinedTextField(
+        if (picking) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                SectionTitle("Files", Modifier.weight(1f))
+                Chip("${selected.size}/${pickFiles.size} selected")
+            }
+            AppTextField(
                 value = filter,
-                onValueChange = { filter = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Filter files…", color = AppColors.TextMuted) },
+                onChange = { filter = it },
+                placeholder = "Search files…",
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = AppColors.SurfaceElevated,
-                    unfocusedContainerColor = AppColors.SurfaceElevated,
-                    focusedBorderColor = AppColors.Primary,
-                    unfocusedBorderColor = AppColors.GlassBorder,
-                    focusedTextColor = AppColors.TextPrimary,
-                    unfocusedTextColor = AppColors.TextPrimary,
-                ),
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = AppColors.TextMuted) },
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { selected = pickFiles.map { it.path }.toSet() }) { Text("Select all") }
                 OutlinedButton(onClick = { selected = emptySet() }) { Text("Clear") }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = {
+                    expanded = if (expanded.isEmpty()) {
+                        // Expand every folder in the tree
+                        fun allFolders(nodes: List<TreeNode>): List<String> = nodes.flatMap { n ->
+                            if (n is TreeNode.Folder) listOf(n.path) + allFolders(n.children) else emptyList()
+                        }
+                        allFolders(tree).toSet()
+                    } else emptySet()
+                }) { Text(if (expanded.isEmpty()) "Expand all" else "Collapse all") }
             }
-            pickFiles.filter { filter.isBlank() || it.path.lowercase().contains(filter.lowercase()) }
-                .take(300)
-                .forEach { file ->
-                    GlassCard(Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = file.path in selected,
-                                onCheckedChange = { checked ->
-                                    selected = if (checked) selected + file.path else selected - file.path
+
+            GlassCard(
+                Modifier.fillMaxWidth().weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp, horizontal = 4.dp),
+            ) {
+                if (rows.isEmpty()) {
+                    Text(
+                        "কোনো ফাইল মিললো না",
+                        color = AppColors.TextMuted,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                } else {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        items(rows, key = { it.node.path }) { row ->
+                            TreeRowItem(
+                                row = row,
+                                selected = selected,
+                                isExpanded = filter.isNotBlank() || row.node.path in expanded,
+                                onToggleExpand = { path ->
+                                    expanded = if (path in expanded) expanded - path else expanded + path
+                                },
+                                onToggleFile = { path, checked ->
+                                    selected = if (checked) selected + path else selected - path
+                                },
+                                onToggleFolder = { folder, checked ->
+                                    val paths = folder.files.map { it.path }.toSet()
+                                    selected = if (checked) selected + paths else selected - paths
                                 },
                             )
-                            Column(Modifier.weight(1f)) {
-                                Text(file.path, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextPrimary)
-                                Text("${file.size} bytes", style = MaterialTheme.typography.bodyMedium, color = AppColors.TextMuted)
-                            }
                         }
                     }
                 }
-            Button(
+            }
+
+            GradientButton(
+                text = if (loading) progress.ifBlank { "Working…" } else "Generate Markdown (${selected.size} files)",
                 onClick = { generatePicked() },
                 enabled = !loading && selected.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AppColors.Secondary),
-            ) { Text("Generate Markdown (${selected.size})", style = MaterialTheme.typography.labelLarge) }
+                loading = loading,
+                brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                    listOf(Color(0xFF9D6BFF), Color(0xFFFF7AC6))
+                ),
+            )
         }
 
         if (markdown.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    SectionTitle(resolvedRepo)
-                    Text("${markdown.length} chars", color = AppColors.TextMuted, style = MaterialTheme.typography.bodyMedium)
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        SectionTitle(resolvedRepo)
+                        Text("${markdown.length} chars", color = AppColors.TextMuted, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    TextButton(onClick = { showRaw = !showRaw }) { Text(if (showRaw) "Preview" else "Raw") }
+                    OutlinedButton(onClick = {
+                        clipboard.setText(AnnotatedString(markdown))
+                        notice = "Markdown clipboard-এ কপি হয়েছে"
+                    }) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp)); Text("Copy")
+                    }
                 }
-                TextButton(onClick = { showRaw = !showRaw }) { Text(if (showRaw) "Preview" else "Raw") }
-                OutlinedButton(onClick = {
-                    clipboard.setText(AnnotatedString(markdown))
-                    notice = "Markdown clipboard-এ কপি হয়েছে"
-                }) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp)); Text("Copy")
+                GlassCard(Modifier.fillMaxWidth()) {
+                    if (showRaw) {
+                        Text(
+                            markdown.take(30000),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
+                            color = AppColors.TextSecondary,
+                        )
+                    } else {
+                        MarkdownView(markdown.take(60000))
+                    }
                 }
-            }
-            GlassCard(Modifier.fillMaxWidth()) {
-                if (showRaw) {
-                    Text(
-                        markdown.take(30000),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
-                        color = AppColors.TextSecondary,
-                    )
-                } else {
-                    MarkdownView(markdown.take(60000))
-                }
+                Spacer(Modifier.height(12.dp))
             }
         }
-        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun TreeRowItem(
+    row: TreeRow,
+    selected: Set<String>,
+    isExpanded: Boolean,
+    onToggleExpand: (String) -> Unit,
+    onToggleFile: (String, Boolean) -> Unit,
+    onToggleFolder: (TreeNode.Folder, Boolean) -> Unit,
+) {
+    val indent = (row.depth * 20).dp
+    when (val node = row.node) {
+        is TreeNode.Folder -> {
+            val folderPaths = remember(node) { node.files.map { it.path } }
+            val selectedCount = folderPaths.count { it in selected }
+            val state = when {
+                selectedCount == 0 -> ToggleableState.Off
+                selectedCount == folderPaths.size -> ToggleableState.On
+                else -> ToggleableState.Indeterminate
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onToggleExpand(node.path) }
+                    .padding(start = indent, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (isExpanded) Icons.Filled.ExpandMore else Icons.Filled.ChevronRight,
+                    contentDescription = if (isExpanded) "Collapse" else "Expand",
+                    tint = AppColors.TextMuted,
+                    modifier = Modifier.size(22.dp),
+                )
+                Icon(
+                    if (isExpanded) Icons.Filled.FolderOpen else Icons.Filled.Folder,
+                    contentDescription = null,
+                    tint = Color(0xFFFFC46B),
+                    modifier = Modifier.size(24.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        node.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppColors.TextPrimary,
+                        maxLines = 1,
+                    )
+                    Text(
+                        "${folderPaths.size} files",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppColors.TextMuted,
+                    )
+                }
+                TriStateCheckbox(
+                    state = state,
+                    onClick = { onToggleFolder(node, state != ToggleableState.On) },
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = AppColors.Primary,
+                        uncheckedColor = AppColors.TextMuted,
+                        checkmarkColor = Color.White,
+                    ),
+                )
+            }
+        }
+        is TreeNode.File -> {
+            val checked = node.path in selected
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (checked) Color.White.copy(alpha = 0.04f) else Color.Transparent)
+                    .clickable { onToggleFile(node.path, !checked) }
+                    .padding(start = indent + 22.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.InsertDriveFile,
+                    contentDescription = null,
+                    tint = fileIconColor(node.path),
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    node.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (checked) AppColors.TextPrimary else AppColors.TextSecondary,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                )
+                Text(
+                    formatSize(node.file.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppColors.TextMuted,
+                )
+                Checkbox(
+                    checked = checked,
+                    onCheckedChange = { onToggleFile(node.path, it) },
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = AppColors.Primary,
+                        uncheckedColor = AppColors.TextMuted,
+                        checkmarkColor = Color.White,
+                    ),
+                )
+            }
+        }
     }
 }
 
@@ -462,7 +702,7 @@ private fun MarkdownView(markdown: String) {
     AndroidView(
         factory = { ctx ->
             TextView(ctx).apply {
-                setTextColor(android.graphics.Color.parseColor("#F4F6FB"))
+                setTextColor(android.graphics.Color.parseColor("#F7F8FF"))
                 textSize = 14f
                 setLineSpacing(0f, 1.25f)
             }
@@ -478,7 +718,7 @@ private fun TokenDialog(current: String, onDismiss: () -> Unit, onSave: (String)
     var visible by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = AppColors.SurfaceElevated,
+        containerColor = Color(0xFF12182B),
         title = { Text("GitHub Token", color = AppColors.TextPrimary) },
         text = {
             Column {
@@ -488,10 +728,10 @@ private fun TokenDialog(current: String, onDismiss: () -> Unit, onSave: (String)
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(14.dp))
-                OutlinedTextField(
+                AppTextField(
                     value = value,
-                    onValueChange = { value = it },
-                    placeholder = { Text("ghp_…", color = AppColors.TextMuted) },
+                    onChange = { value = it },
+                    placeholder = "ghp_…",
                     singleLine = true,
                     visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
@@ -503,13 +743,6 @@ private fun TokenDialog(current: String, onDismiss: () -> Unit, onSave: (String)
                             )
                         }
                     },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AppColors.Primary,
-                        unfocusedBorderColor = AppColors.GlassBorder,
-                        focusedTextColor = AppColors.TextPrimary,
-                        unfocusedTextColor = AppColors.TextPrimary,
-                    ),
                 )
             }
         },

@@ -42,6 +42,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.hridoys_toolbox.core.AppColors
+import com.example.hridoys_toolbox.core.AppTextField
+import com.example.hridoys_toolbox.core.GradientButton
 import com.example.hridoys_toolbox.core.GlassCard
 import com.example.hridoys_toolbox.core.SectionTitle
 import kotlinx.coroutines.Dispatchers
@@ -85,23 +87,14 @@ private fun Field(
     singleLine: Boolean = false,
     mono: Boolean = false,
 ) {
-    OutlinedTextField(
+    AppTextField(
         value = value,
-        onValueChange = onChange,
-        modifier = modifier.fillMaxWidth(),
-        placeholder = { Text(placeholder, color = AppColors.TextMuted) },
+        onChange = onChange,
+        placeholder = placeholder,
+        modifier = modifier,
         singleLine = singleLine,
         textStyle = if (mono) MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp)
         else MaterialTheme.typography.bodyLarge,
-        shape = RoundedCornerShape(14.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = AppColors.SurfaceElevated,
-            unfocusedContainerColor = AppColors.SurfaceElevated,
-            focusedBorderColor = AppColors.Primary,
-            unfocusedBorderColor = AppColors.GlassBorder,
-            focusedTextColor = AppColors.TextPrimary,
-            unfocusedTextColor = AppColors.TextPrimary,
-        ),
     )
 }
 
