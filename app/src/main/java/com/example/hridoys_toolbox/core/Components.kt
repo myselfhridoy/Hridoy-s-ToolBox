@@ -42,11 +42,11 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(18.dp),
+    contentPadding: PaddingValues = PaddingValues(14.dp),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(18.dp)
     var m = modifier
         .shadow(12.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
         .clip(shape)
@@ -67,7 +67,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .size(width = 4.dp, height = 20.dp)
+                .size(width = 4.dp, height = 16.dp)
                 .clip(RoundedCornerShape(2.dp))
                 .background(AppColors.BrandGradient)
         )
@@ -111,11 +111,11 @@ fun GradientButton(
     icon: ImageVector? = null,
     brush: Brush = AppColors.BrandGradient,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(14.dp)
     Box(
         modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .height(48.dp)
             .shadow(if (enabled) 16.dp else 0.dp, shape, ambientColor = AppColors.Primary, spotColor = AppColors.Primary)
             .clip(shape)
             .background(if (enabled) brush else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.06f))))
@@ -162,7 +162,7 @@ fun SegmentedControl(
             Box(
                 Modifier
                     .weight(1f)
-                    .height(44.dp)
+                    .height(38.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (selected) AppColors.BrandGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                     .clickable { onSelect(index) },
@@ -203,7 +203,7 @@ fun AppTextField(
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         visualTransformation = visualTransformation,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = Color.White.copy(alpha = 0.06f),
             unfocusedContainerColor = Color.White.copy(alpha = 0.04f),

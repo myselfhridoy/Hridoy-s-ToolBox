@@ -187,8 +187,8 @@ fun HtmlParserScreen() {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
             "URL থেকে HTML আনুন, অথবা নিজে paste করুন — তারপর selector দিয়ে খুঁজুন, link বের করুন, clean HTML কপি করুন।",
@@ -201,7 +201,7 @@ fun HtmlParserScreen() {
             Button(
                 onClick = { fetch() },
                 enabled = !loading,
-                modifier = Modifier.height(56.dp),
+                modifier = Modifier.height(50.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary),
             ) {
@@ -220,16 +220,16 @@ fun HtmlParserScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = {
                 clipboard.getText()?.text?.let { html = it; notice = "Pasted from clipboard" }
-            }, modifier = Modifier.height(48.dp)) {
+            }, modifier = Modifier.weight(1f).height(44.dp)) {
                 Icon(Icons.Filled.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp)); Text("Paste")
             }
             OutlinedButton(onClick = {
                 html = SAMPLE; url = ""; notice = null
-            }, modifier = Modifier.height(48.dp)) { Text("Sample") }
+            }, modifier = Modifier.weight(1f).height(44.dp)) { Text("Sample") }
             OutlinedButton(onClick = {
                 html = ""; parsed = false; links = emptyList(); clean = ""; matches = emptyList(); error = null; notice = null
-            }, modifier = Modifier.height(48.dp)) {
+            }, modifier = Modifier.weight(1f).height(44.dp)) {
                 Icon(Icons.Filled.Clear, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp)); Text("Clear")
             }
@@ -259,7 +259,7 @@ fun HtmlParserScreen() {
                 Field(selector, { selector = it }, "e.g. a.link, div > p, #main", Modifier.weight(1f), singleLine = true, mono = true)
                 Button(
                     onClick = { runSelector() },
-                    modifier = Modifier.height(56.dp),
+                    modifier = Modifier.height(50.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AppColors.Secondary),
                 ) { Text("Query") }

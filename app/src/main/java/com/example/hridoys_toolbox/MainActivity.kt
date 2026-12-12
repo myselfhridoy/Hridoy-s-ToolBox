@@ -92,15 +92,15 @@ fun ToolboxApp() {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 if (isTool && tool != null) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
                             Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(Color.White.copy(alpha = 0.06f))
-                                .border(1.dp, AppColors.GlassBorder, RoundedCornerShape(14.dp))
+                                .border(1.dp, AppColors.GlassBorder, RoundedCornerShape(12.dp))
                                 .clickable { nav.popBackStack() },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -109,13 +109,13 @@ fun ToolboxApp() {
                         Spacer(Modifier.size(14.dp))
                         Box(
                             Modifier
-                                .size(44.dp)
-                                .shadow(14.dp, RoundedCornerShape(14.dp), ambientColor = tool.glow, spotColor = tool.glow)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(38.dp)
+                                .shadow(14.dp, RoundedCornerShape(12.dp), ambientColor = tool.glow, spotColor = tool.glow)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(tool.gradient),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(tool.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                            Icon(tool.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                         }
                         Spacer(Modifier.size(14.dp))
                         Column {
@@ -165,7 +165,7 @@ private fun FloatingNavBar(route: String, onSelect: (Tab) -> Unit, modifier: Mod
     Row(
         modifier
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
             .fillMaxWidth()
             .shadow(24.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape)
@@ -183,14 +183,14 @@ private fun FloatingNavBar(route: String, onSelect: (Tab) -> Unit, modifier: Mod
                     .clip(RoundedCornerShape(20.dp))
                     .background(if (selected) AppColors.BrandGradient else androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                     .clickable { onSelect(tab) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(
                     tab.icon,
                     contentDescription = tab.label,
                     tint = if (selected) Color.White else AppColors.TextMuted,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(

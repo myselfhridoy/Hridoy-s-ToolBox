@@ -63,21 +63,21 @@ fun ToolCard(tool: ToolDef, usage: UsageStore, onOpen: (ToolDef) -> Unit, modifi
     val isFav = favorites.contains(tool.id)
     GlassCard(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(20.dp),
+        contentPadding = PaddingValues(14.dp),
         onClick = if (tool.enabled) ({ onOpen(tool) }) else null,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(60.dp)
-                    .shadow(18.dp, RoundedCornerShape(20.dp), ambientColor = tool.glow, spotColor = tool.glow)
-                    .clip(RoundedCornerShape(20.dp))
+                    .size(46.dp)
+                    .shadow(18.dp, RoundedCornerShape(14.dp), ambientColor = tool.glow, spotColor = tool.glow)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(tool.gradient),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(tool.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                Icon(tool.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
             }
-            Spacer(Modifier.width(18.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tool.name, style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
@@ -88,7 +88,7 @@ fun ToolCard(tool: ToolDef, usage: UsageStore, onOpen: (ToolDef) -> Unit, modifi
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(tool.description, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextSecondary)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
                 Chip(tool.categories.firstOrNull() ?: "Tool")
             }
             if (tool.enabled) {
@@ -145,15 +145,15 @@ private fun ScreenHeader(title: String, subtitle: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .size(52.dp)
-                .shadow(16.dp, RoundedCornerShape(16.dp), ambientColor = AppColors.Primary, spotColor = AppColors.Primary)
-                .clip(RoundedCornerShape(16.dp))
+                .size(40.dp)
+                .shadow(16.dp, RoundedCornerShape(12.dp), ambientColor = AppColors.Primary, spotColor = AppColors.Primary)
+                .clip(RoundedCornerShape(12.dp))
                 .background(AppColors.BrandGradient),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.Build, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+            Icon(Icons.Filled.Build, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(12.dp))
         Column {
             Text(title, style = MaterialTheme.typography.headlineMedium, color = AppColors.TextPrimary)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextMuted)
@@ -170,12 +170,12 @@ fun HomeScreen(usage: UsageStore, onOpen: (ToolDef) -> Unit) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 110.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
             ScreenHeader("Hridoy's ToolBox", "${AllTools.count { it.enabled }} tools · tap one to start")
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(14.dp))
             SearchField(query, { query = it }, "Search tools, tags, categories…")
         }
         if (query.isBlank() && recentTools.isNotEmpty()) {
@@ -196,8 +196,8 @@ fun LibraryScreen(usage: UsageStore, onOpen: (ToolDef) -> Unit) {
     val grouped = AllTools.groupBy { it.categories.firstOrNull() ?: "Uncategorized" }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 110.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { ScreenHeader("Library", "All tools, grouped by category") }
         grouped.forEach { (category, tools) ->
@@ -225,13 +225,13 @@ fun LibraryScreen(usage: UsageStore, onOpen: (ToolDef) -> Unit) {
 fun FavoritesScreen(usage: UsageStore, onOpen: (ToolDef) -> Unit) {
     val favorites by usage.favorites.collectAsState()
     val tools = favorites.mapNotNull { toolById(it) }
-    Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 110.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp)) {
         ScreenHeader("Favorites", "Your pinned tools")
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(12.dp))
         if (tools.isEmpty()) {
             EmptyState(Icons.Filled.StarBorder, "No favorites yet", "Tap the star on any tool to pin it here")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(tools, key = { "fav-${it.id}" }) { ToolCard(it, usage, onOpen) }
             }
         }
@@ -242,7 +242,7 @@ fun FavoritesScreen(usage: UsageStore, onOpen: (ToolDef) -> Unit) {
 fun RecentScreen(usage: UsageStore, onOpen: (ToolDef) -> Unit) {
     val recents by usage.recents.collectAsState()
     val tools = recents.mapNotNull { toolById(it) }
-    Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 110.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { ScreenHeader("Recent", "Tools you opened lately") }
             if (tools.isNotEmpty()) {
@@ -253,11 +253,11 @@ fun RecentScreen(usage: UsageStore, onOpen: (ToolDef) -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(12.dp))
         if (tools.isEmpty()) {
             EmptyState(Icons.Filled.History, "No recent tools", "Open a tool and it will show up here")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(tools, key = { "rec-${it.id}" }) { ToolCard(it, usage, onOpen) }
             }
         }

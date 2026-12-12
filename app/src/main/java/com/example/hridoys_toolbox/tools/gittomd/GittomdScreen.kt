@@ -415,14 +415,16 @@ fun GittomdScreen() {
     }
 
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            "Repo URL দিয়ে পুরো রিপো Markdown-এ প্যাক করুন — AI-কে দেওয়ার জন্য এক ফাইলে সব কোড।",
-            style = MaterialTheme.typography.bodyMedium,
-            color = AppColors.TextSecondary,
-        )
+        if (!picking) {
+            Text(
+                "Repo URL দিয়ে পুরো রিপো Markdown-এ প্যাক করুন — AI-কে দেওয়ার জন্য এক ফাইলে সব কোড।",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppColors.TextSecondary,
+            )
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             AppTextField(
@@ -434,10 +436,10 @@ fun GittomdScreen() {
             )
             Box(
                 Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .size(50.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(Color.White.copy(alpha = 0.05f))
-                    .border(1.dp, AppColors.GlassBorder, RoundedCornerShape(18.dp))
+                    .border(1.dp, AppColors.GlassBorder, RoundedCornerShape(14.dp))
                     .clickable { showTokenDialog = true },
                 contentAlignment = Alignment.Center,
             ) {
